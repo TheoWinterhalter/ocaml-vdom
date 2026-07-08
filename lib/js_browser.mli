@@ -155,6 +155,71 @@ module File : sig
   val name: t -> string [@@js.get]
 end
 
+module FileSystemAccess : sig
+  type file_handle
+  val file_handle_of_js: Ojs.t -> file_handle
+  val file_handle_to_js: file_handle -> Ojs.t
+
+  type writable_stream
+  val writable_stream_of_js: Ojs.t -> writable_stream
+  val writable_stream_to_js: writable_stream -> Ojs.t
+
+  type file_type_option
+  val file_type_option:
+    description:string ->
+    accept:(string * string list) list ->
+    unit -> file_type_option
+  [@@js.custom
+    val file_type_option_internal:
+      description:string -> accept:Ojs.t -> unit -> file_type_option
+    [@@js.builder]
+    let file_type_option ~description ~accept () =
+      let accept_obj = Ojs.empty_obj () in
+      List.iter
+        (fun (mime, exts) ->
+           Ojs.set_prop_ascii accept_obj mime (Ojs.list_to_js Ojs.string_to_js exts))
+        accept;
+      file_type_option_internal ~description ~accept:accept_obj ()
+  ]
+
+  type save_options
+  val save_options:
+    ?suggested_name:(string [@js "suggestedName"]) ->
+    ?types:file_type_option list ->
+    unit -> save_options
+  [@@js.builder]
+
+  val show_save_file_picker: save_options -> file_handle Promise.t
+  [@@js.global "window.showSaveFilePicker"]
+
+  type open_options
+  val open_options:
+    ?types:file_type_option list ->
+    ?multiple:bool ->
+    ?exclude_accept_all_option:(bool [@js "excludeAcceptAllOption"]) ->
+    unit -> open_options
+  [@@js.builder]
+
+  val supported: unit -> bool
+  [@@js.custom
+    let supported () = Ojs.has_property Ojs.global "showSaveFilePicker"
+  ]
+
+  val show_open_file_picker: open_options -> file_handle list Promise.t
+  [@@js.global "window.showOpenFilePicker"]
+
+  val show_directory_picker: unit -> file_handle Promise.t
+  [@@js.global "window.showDirectoryPicker"]
+
+  val get_file: file_handle -> File.t Promise.t [@@js.call]
+  val name: file_handle -> string [@@js.get]
+  val kind: file_handle -> string [@@js.get]
+
+  val create_writable: file_handle -> writable_stream Promise.t [@@js.call]
+  val write: writable_stream -> string -> unit Promise.t [@@js.call]
+  val close: writable_stream -> unit Promise.t [@@js.call]
+end
+
 module DataTransfer : sig
   type t = private Ojs.t
   val t_of_js: Ojs.t -> t
